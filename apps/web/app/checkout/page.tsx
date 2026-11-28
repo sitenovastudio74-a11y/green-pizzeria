@@ -84,6 +84,10 @@ export default function CheckoutPage() {
   const [newState, setNewState] = useState("");
   const [newPincode, setNewPincode] = useState("");
   const [savingAddress, setSavingAddress] = useState(false);
+  const [newLat, setNewLat] = useState<number | null>(null);
+  const [newLng, setNewLng] = useState<number | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locMsg, setLocMsg] = useState<string | null>(null);
 
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "ONLINE">("ONLINE");
   const [specialInstructions, setSpecialInstructions] = useState("");
@@ -142,6 +146,28 @@ export default function CheckoutPage() {
       .finally(() => setQuoteLoading(false));
   }, [checkingAuth, orderType, selectedAddressId]);
 
+  function getMyLocation() {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocMsg("Your browser does not support location. Please type your address.");
+      return;
+    }
+    setLocating(true);
+    setLocMsg(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setNewLat(pos.coords.latitude);
+        setNewLng(pos.coords.longitude);
+        setLocMsg("Location captured (accuracy about " + Math.round(pos.coords.accuracy) + " m). The rider will get this pin.");
+        setLocating(false);
+      },
+      () => {
+        setLocMsg("Could not get your location. Please allow location permission, or type your address.");
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }
+
   async function handleAddAddress(e: React.FormEvent) {
     e.preventDefault();
     setSavingAddress(true);
@@ -174,6 +200,8 @@ export default function CheckoutPage() {
           city: newCity,
           state: newState,
           pincode: newPincode,
+          latitude: newLat ?? undefined,
+          longitude: newLng ?? undefined,
         }),
       });
 
@@ -191,6 +219,9 @@ export default function CheckoutPage() {
       setNewCity("");
       setNewState("");
       setNewPincode("");
+      setNewLat(null);
+      setNewLng(null);
+      setLocMsg(null);
     } catch (err: any) {
       setError(err.message || "Could not save address.");
     } finally {
@@ -409,6 +440,15 @@ export default function CheckoutPage() {
             </button>
           ) : (
             <form onSubmit={handleAddAddress} className="space-y-3 border rounded-lg p-3">
+              <button
+                type="button"
+                onClick={getMyLocation}
+                disabled={locating}
+                className="w-full border border-green-600 text-green-600 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-50"
+              >
+                {locating ? "Getting location..." : newLat !== null ? "Update my current location" : "Use my current location"}
+              </button>
+              {locMsg && <p className="text-xs text-muted">{locMsg}</p>}
               <select
                 value={newLabel}
                 onChange={(e) => setNewLabel(e.target.value)}
