@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { isLoggedIn } from "../login/page";
 import { useCart } from "../context/CartContext";
 import { apiFetch } from "../lib/api";
-import { getStoredLocation } from "../components/LocationPrompt";
 import OrderTypeSelector, { OrderType } from "../components/OrderTypeSelector";
 
 type CartItem = {
@@ -136,16 +135,23 @@ export default function CheckoutPage() {
 
     setQuoteLoading(true);
     setDeliveryQuote(null);
-    apiFetch("/checkout/delivery-quote", {
+    const savePin = newLat !== null && newLng !== null
+      ? apiFetch("/addresses/" + selectedAddressId, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ latitude: newLat, longitude: newLng }),
+        }).catch(() => null)
+      : Promise.resolve(null);
+    savePin.then(() => apiFetch("/checkout/delivery-quote", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ addressId: selectedAddressId }),
-    })
+    }))
       .then((r) => r.json())
       .then((data) => setDeliveryQuote(data))
       .catch(() => setDeliveryQuote({ deliverable: false, message: "Could not fetch delivery fee. Please try again." }))
       .finally(() => setQuoteLoading(false));
-  }, [checkingAuth, orderType, selectedAddressId]);
+  }, [checkingAuth, orderType, selectedAddressId, newLat, newLng]);
 
   function getMyLocation() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -201,8 +207,8 @@ export default function CheckoutPage() {
           city: newCity,
           state: newState,
           pincode: newPincode,
-          latitude: newLat ?? getStoredLocation()?.lat ?? undefined,
-          longitude: newLng ?? getStoredLocation()?.lng ?? undefined,
+          latitude: newLat ?? undefined,
+          longitude: newLng ?? undefined,
         }),
       });
 
@@ -220,9 +226,6 @@ export default function CheckoutPage() {
       setNewCity("");
       setNewState("");
       setNewPincode("");
-      setNewLat(null);
-      setNewLng(null);
-      setLocMsg(null);
     } catch (err: any) {
       setError(err.message || "Could not save address.");
     } finally {
@@ -274,9 +277,25 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (orderType === "DELIVERY" && (newLat === null || newLng === null)) {
+      setError("Please confirm your live location before paying.");
+      return;
+    }
+
     setPlacingOrder(true);
 
     try {
+      if (orderType === "DELIVERY" && selectedAddressId && newLat !== null && newLng !== null) {
+        const locRes = await apiFetch("/addresses/" + selectedAddressId, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ latitude: newLat, longitude: newLng }),
+        });
+        if (!locRes.ok) {
+          throw new Error("Could not save your live location. Please try again.");
+        }
+      }
+
       const checkoutRes = await apiFetch("/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -431,6 +450,19 @@ export default function CheckoutPage() {
             </div>
           )}
 
+          <div className="mb-3 rounded-lg border border-dark/15 p-3 text-sm">
+            <button
+              type="button"
+              onClick={getMyLocation}
+              disabled={locating}
+              className="w-full border border-green-600 text-green-600 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-50"
+            >
+              {locating ? "Getting location..." : newLat !== null ? "Update my live location" : "Confirm my live location"}
+            </button>
+            <p className="mt-2 text-xs text-muted">
+              {newLat !== null ? (locMsg || "Live location confirmed.") : (locMsg || "Please confirm your live location before paying, so the rider can find you.")}
+            </p>
+          </div>
           {!showAddAddress ? (
             <button
               type="button"
@@ -441,15 +473,6 @@ export default function CheckoutPage() {
             </button>
           ) : (
             <form onSubmit={handleAddAddress} className="space-y-3 border rounded-lg p-3">
-              <button
-                type="button"
-                onClick={getMyLocation}
-                disabled={locating}
-                className="w-full border border-green-600 text-green-600 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-50"
-              >
-                {locating ? "Getting location..." : newLat !== null ? "Update my current location" : "Use my current location"}
-              </button>
-              {locMsg && <p className="text-xs text-muted">{locMsg}</p>}
               <select
                 value={newLabel}
                 onChange={(e) => setNewLabel(e.target.value)}
@@ -635,7 +658,7 @@ export default function CheckoutPage() {
       <div className="fixed bottom-0 left-0 right-0 bg-white border-t p-4">
         <button
           onClick={handlePlaceOrder}
-          disabled={placingOrder || (orderType === "DELIVERY" && (quoteLoading || (deliveryQuote ? !deliveryQuote.deliverable : false)))}
+          disabled={placingOrder || (orderType === "DELIVERY" && (newLat === null || quoteLoading || (deliveryQuote ? !deliveryQuote.deliverable : false)))}
           className="w-full max-w-lg mx-auto block bg-green-600 text-white rounded-lg py-3 font-medium disabled:opacity-50"
         >
           {placingOrder ? "Placing order..." : `Place order - ₹${total}`}
