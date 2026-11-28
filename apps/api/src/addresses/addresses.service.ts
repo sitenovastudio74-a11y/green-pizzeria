@@ -43,6 +43,8 @@ export class AddressesService {
         state: dto.state,
         pincode: dto.pincode,
         isDefault: dto.isDefault ?? false,
+        latitude: dto.latitude,
+        longitude: dto.longitude,
       },
     });
   }
