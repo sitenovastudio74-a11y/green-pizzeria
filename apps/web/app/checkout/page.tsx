@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { isLoggedIn } from "../login/page";
 import { useCart } from "../context/CartContext";
 import { apiFetch } from "../lib/api";
+import { getStoredLocation } from "../components/LocationPrompt";
 import OrderTypeSelector, { OrderType } from "../components/OrderTypeSelector";
 
 type CartItem = {
@@ -200,8 +201,8 @@ export default function CheckoutPage() {
           city: newCity,
           state: newState,
           pincode: newPincode,
-          latitude: newLat ?? undefined,
-          longitude: newLng ?? undefined,
+          latitude: newLat ?? getStoredLocation()?.lat ?? undefined,
+          longitude: newLng ?? getStoredLocation()?.lng ?? undefined,
         }),
       });
 
