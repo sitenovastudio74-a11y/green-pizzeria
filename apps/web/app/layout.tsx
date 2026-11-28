@@ -5,7 +5,6 @@ import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import StickyCartBar from "./components/StickyCartBar";
 import CartBarSpacer from "./components/CartBarSpacer";
-import LocationPrompt from "./components/LocationPrompt";
 import { CartProvider } from "./context/CartContext";
 
 const fraunces = Fraunces({
@@ -54,7 +53,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <CartBarSpacer />
           <Footer />
           <StickyCartBar />
-          <LocationPrompt />
         </CartProvider>
       </body>
     </html>
